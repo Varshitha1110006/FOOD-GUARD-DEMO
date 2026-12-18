@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#059669" />
+<title>FoodGuard+ | Smart Food Packaging Decoder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { --emerald: #059669; --emerald-dark: #047857; --ink: #0f172a; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: #ecfdf5;
+    color: var(--ink);
+    margin: 0;
+  }
+  body.te { font-family: 'Noto Sans Telugu', 'Inter', system-ui, sans-serif; line-height: 1.65; }
+  #app {
+    max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; position: relative;
+    box-shadow: 0 0 60px rgba(5, 150, 105, .15);
+  }
+  .glass { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .fade-in { animation: fadeIn .35s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .pulse-ring { animation: pulseRing 2s ease-out infinite; }
+  @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 var(--ring); } 70% { box-shadow: 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .acc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .acc-body.open { grid-template-rows: 1fr; }
+  .acc-body > div { overflow: hidden; }
+  .chev { transition: transform .25s ease; }
+  .open-chev { transform: rotate(180deg); }
+  .sticker-circle { transition: fill .35s ease, stroke .35s ease; }
+  .light { width: 14px; height: 14px; border-radius: 9999px; background: #e2e8f0; transition: all .3s ease; }
+  .light.on-green { background: #10b981; box-shadow: 0 0 10px #10b981aa; }
+  .light.on-amber { background: #f59e0b; box-shadow: 0 0 10px #f59e0baa; }
+  .light.on-red { background: #ef4444; box-shadow: 0 0 10px #ef4444aa; }
+  button:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 glass border-b border-emerald-100">
+    <div class="flex items-center justify-between px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-md shadow-emerald-200">
+          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.5l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10v-6l8-3z"/>
+            <path d="M8.5 12l2.5 2.5 4.5-5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-[17px] font-extrabold leading-none tracking-tight text-slate-900">FoodGuard<span class="text-emerald-600">+</span></h1>
+          <p id="tagline" class="text-[10.5px] text-slate-500 mt-0.5 font-medium"></p>
+        </div>
+      </div>
+      <div class="flex items-center bg-emerald-50 border border-emerald-200 rounded-full p-0.5 text-xs font-semibold" role="group" aria-label="Language">
+        <button id="langEn" class="px-3 py-1.5 rounded-full transition" type="button">EN</button>
+        <button id="langTe" class="px-3 py-1.5 rounded-full transition" type="button">తెలుగు</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="px-4 pb-10 pt-4 space-y-5">
+
+    <!-- Scan status -->
+    <div class="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
+      <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      <span id="scanMsg" class="font-medium"></span>
+    </div>
+
+    <!-- Product switcher -->
+    <section aria-labelledby="switchTitle">
+      <h2 id="switchTitle" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2"></h2>
+      <div id="switcher" class="grid grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- Product hero -->
+    <section id="hero" class="fade-in"></section>
+
+    <!-- Layer A -->
+    <section aria-labelledby="layerTitle">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-[10px] font-extrabold bg-emerald-600 text-white rounded-md px-1.5 py-0.5">A</span>
+        <h2 id="layerTitle" class="text-base font-bold text-slate-900"></h2>
+      </div>
+      <p id="layerSub" class="text-xs text-slate-500 mb-3 leading-relaxed"></p>
+      <div id="sticker" class="rounded-3xl border border-slate-200 bg-slate-50 p-4"></div>
+    </section>
+
+    <!-- Allergens -->
+    <section aria-labelledby="allergenTitle">
+      <h2 id="allergenTitle" class="text-base font-bold text-slate-900 mb-2.5"></h2>
+      <div id="allergens" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- Nutrition -->
+    <section aria-labelledby="nutriTitle">
+      <div class="flex items-end justify-between mb-2.5">
+        <h2 id="nutriTitle" class="text-base font-bold text-slate-900"></h2>
+        <span id="nutriBasis" class="text-[11px] text-slate-400 font-medium"></span>
+      </div>
+      <div id="nutrition" class="grid grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- Ingredients -->
+    <section aria-labelledby="ingTitle">
+      <h2 id="ingTitle" class="text-base font-bold text-slate-900"></h2>
+      <p id="ingSub" class="text-xs text-slate-500 mt-0.5 mb-3"></p>
+      <div id="ingredients" class="space-y-2"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="pt-2 text-center">
+      <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 rounded-full px-3 py-1.5">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10v-6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+        <span id="footBadge"></span>
+      </div>
+      <p id="disclaimer" class="text-[10.5px] text-slate-400 mt-3 leading-relaxed px-4"></p>
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ *
+   *  UI STRINGS
+   * ------------------------------------------------------------------ */
+  var UI = {
+    en: {
+      tagline: 'Scan. Know. Eat Safe.',
+      scanMsg: 'QR decoded successfully · Pack verified',
+      switchTitle: 'Select product',
+      layerTitle: 'Layer A · Smart pH Sticker',
+      layerSub: 'The colour-changing sticker on the pack reacts to acidity from bacterial growth. Tap each colour to see what it means.',
+      allergenTitle: 'Allergen Alerts',
+      nutriTitle: 'Nutrition Traffic Lights',
+      ingTitle: 'Ingredient & Additive Decoder',
+      ingSub: 'Every ingredient and INS code, explained in plain language. Tap to expand.',
+      whatIs: 'What it is',
+      whyThere: 'Why it is there',
+      safetyLevel: 'Safety level',
+      safe: 'Safe',
+      moderate: 'Consume in Moderation',
+      stickerNow: 'Sticker reads',
+      whatToDo: 'What to do',
+      safetyScore: 'Safety Score',
+      storage: 'Storage',
+      low: 'Low', medium: 'Medium', high: 'High', good: 'Good', moderateP: 'Moderate', lowP: 'Low',
+      footBadge: 'Protected by FoodGuard+',
+      disclaimer: 'Demo prototype for pitch purposes. Data shown is illustrative and not a substitute for the printed label or professional medical advice.',
+      green: 'Safe to Consume',
+      yellow: 'Consume Within 6 Hours',
+      red: 'Spoiled – Do Not Eat'
+    },
+    te: {
+      tagline: 'స్కాన్ చేయండి. తెలుసుకోండి. సురక్షితంగా తినండి.',
+      scanMsg: 'QR విజయవంతంగా డీకోడ్ అయింది · ప్యాక్ ధృవీకరించబడింది',
+      switchTitle: 'ఉత్పత్తిని ఎంచుకోండి',
+      layerTitle: 'లేయర్ A · స్మార్ట్ pH స్టిక్కర్',
+      layerSub: 'ప్యాక్‌పై ఉన్న రంగు మారే స్టిక్కర్, బ్యాక్టీరియా పెరుగుదల వల్ల పెరిగే ఆమ్లతకు స్పందిస్తుంది. ప్రతి రంగు అర్థం చూడటానికి దానిపై నొక్కండి.',
+      allergenTitle: 'అలెర్జీ హెచ్చరికలు',
+      nutriTitle: 'పోషకాహార ట్రాఫిక్ లైట్లు',
+      ingTitle: 'పదార్థాలు & సంకలనాల డీకోడర్',
+      ingSub: 'ప్రతి పదార్థం మరియు INS కోడ్ సరళమైన భాషలో వివరించబడింది. విస్తరించడానికి నొక్కండి.',
+      whatIs: 'ఇది ఏమిటి',
+      whyThere: 'ఎందుకు వేస్తారు',
+      safetyLevel: 'భద్రతా స్థాయి',
+      safe: 'సురక్షితం',
+      moderate: 'మితంగా తీసుకోండి',
+      stickerNow: 'స్టిక్కర్ చూపుతోంది',
+      whatToDo: 'ఏమి చేయాలి',
+      safetyScore: 'భద్రతా స్కోర్',
+      storage: 'నిల్వ',
+      low: 'తక్కువ', medium: 'మధ్యస్థం', high: 'ఎక్కువ', good: 'మంచిది', moderateP: 'మధ్యస్థం', lowP: 'తక్కువ',
+      footBadge: 'FoodGuard+ రక్షణలో',
+      disclaimer: 'ఇది పిచ్ ప్రదర్శన కోసం రూపొందించిన డెమో నమూనా. చూపిన డేటా ఉదాహరణ మాత్రమే; ముద్రించిన లేబుల్ లేదా వైద్య సలహాకు ప్రత్యామ్నాయం కాదు.',
+      green: 'తినడానికి సురక్షితం',
+      yellow: '6 గంటల్లోపు తినండి',
+      red: 'చెడిపోయింది – తినవద్దు'
+    }
+  };
+
+  var NUTRI_LABELS = {
+    en: { sugar: 'Sugar', sodium: 'Sodium', satfat: 'Saturated Fat', protein: 'Protein' },
+    te: { sugar: 'చక్కెర', sodium: 'సోడియం', satfat: 'సంతృప్త కొవ్వు', protein: 'ప్రోటీన్' }
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  PRODUCT DATA
+   * ------------------------------------------------------------------ */
+  var PRODUCTS = {
+    milk: {
+      emoji: '🥛',
+      brand: { en: 'Local Dairy', te: 'స్థానిక డెయిరీ' },
+      name: { en: 'Toned Milk', te: 'టోన్డ్ మిల్క్ (పాలు)' },
+      size: '500 ml',
+      score: 94,
+      scoreLabel: { en: 'Excellent', te: 'అద్భుతం' },
+      scoreColor: '#10b981',
+      storage: { en: 'Keep refrigerated at 4°C. Boil before use.', te: '4°C వద్ద ఫ్రిజ్‌లో ఉంచండి. వాడే ముందు మరిగించండి.' },
+      tags: [
+        { c: 'green', en: 'Low Sugar', te: 'తక్కువ చక్కెర' },
+        { c: 'green', en: 'Simple Ingredients', te: 'సరళమైన పదార్థాలు' },
+        { c: 'amber', en: 'Dairy Allergen', te: 'పాల అలెర్జీ కారకం' }
+      ],
+      sticker: {
+        green:  { en: 'pH is normal (about 6.6–6.8). The milk is fresh and safe to drink after boiling.',
+                  te: 'pH సాధారణంగా ఉంది (సుమారు 6.6–6.8). పాలు తాజాగా ఉన్నాయి, మరిగించి సురక్షితంగా తాగవచ్చు.',
+                  actEn: 'Boil once and enjoy. Keep refrigerated.', actTe: 'ఒకసారి మరిగించి తాగండి. ఫ్రిజ్‌లో ఉంచండి.' },
+        yellow: { en: 'Acidity is rising and bacteria are starting to grow. Milk may curdle when heated.',
+                  te: 'ఆమ్లత పెరుగుతోంది, బ్యాక్టీరియా పెరగడం మొదలైంది. వేడి చేస్తే పాలు విరిగే అవకాశం ఉంది.',
+                  actEn: 'Boil well and use within 6 hours. Do not store further.', actTe: 'బాగా మరిగించి 6 గంటల్లోపు వాడండి. ఇంకా నిల్వ చేయవద్దు.' },
+        red:    { en: 'Milk has turned sour (low pH). Harmful bacteria may be present and boiling will not make it safe.',
+                  te: 'పాలు విరిగిపోయాయి (pH తక్కువ). హానికర బ్యాక్టీరియా ఉండవచ్చు, మరిగించినా సురక్షితం కాదు.',
+                  actEn: 'Do not drink or cook with it. Discard safely.', actTe: 'తాగవద్దు, వంటలో వాడవద్దు. సురక్షితంగా పారవేయండి.' }
+      },
+      allergens: [
+        { c: 'red',   icon: '⚠️', en: 'Contains Dairy', te: 'పాల పదార్థాలు ఉన్నాయి' },
+        { c: 'green', icon: '✅', en: 'Gluten-Free', te: 'గ్లూటెన్ రహితం' },
+        { c: 'green', icon: '✅', en: 'Nut-Free', te: 'నట్స్ లేవు' },
+        { c: 'green', icon: '✅', en: 'Soy-Free', te: 'సోయా లేదు' }
+      ],
+      basis: { en: 'per 100 ml', te: '100 ml కు' },
+      nutrition: [
+        { k: 'sugar',   v: '4.7 g',  light: 'green', type: 'bad' },
+        { k: 'sodium',  v: '44 mg',  light: 'green', type: 'bad' },
+        { k: 'satfat',  v: '1.9 g',  light: 'amber', type: 'bad' },
+        { k: 'protein', v: '3.1 g',  light: 'green', type: 'good' }
+      ],
+      ingredients: [
+        { name: { en: 'Pasteurised Toned Milk', te: 'పాశ్చరైజ్డ్ టోన్డ్ పాలు' }, code: '',
+          what: { en: 'Fresh milk heated briefly to kill germs, with fat adjusted to about 3%.', te: 'క్రిములను చంపడానికి కొద్దిసేపు వేడి చేసిన తాజా పాలు, కొవ్వు సుమారు 3%కి సర్దుబాటు చేయబడింది.' },
+          why:  { en: 'It is the main ingredient and gives calcium, protein and energy.', te: 'ఇదే ప్రధాన పదార్థం; కాల్షియం, ప్రోటీన్, శక్తిని ఇస్తుంది.' },
+          safety: 'safe' },
+        { name: { en: 'Milk Solids (Skimmed Milk Powder)', te: 'పాల ఘనపదార్థాలు (స్కిమ్డ్ మిల్క్ పౌడర్)' }, code: '',
+          what: { en: 'Dried milk with the fat removed, made from the same milk.', te: 'కొవ్వు తొలగించి ఎండబెట్టిన పాలపొడి, అదే పాల నుండి తయారవుతుంది.' },
+          why:  { en: 'Added to keep the milk thick, creamy and consistent in every pack.', te: 'ప్రతి ప్యాక్‌లో పాలు చిక్కగా, రుచిగా, ఒకేలా ఉండేందుకు కలుపుతారు.' },
+          safety: 'safe' },
+        { name: { en: 'Vitamin A & D', te: 'విటమిన్ A & D' }, code: '',
+          what: { en: 'Essential vitamins added back to milk.', te: 'పాలలో తిరిగి కలిపే అవసరమైన విటమిన్లు.' },
+          why:  { en: 'Supports eyesight, immunity and strong bones. Fat removal reduces natural vitamins, so they are restored.', te: 'కంటి చూపు, రోగనిరోధక శక్తి, బలమైన ఎముకలకు తోడ్పడుతుంది. కొవ్వు తీయడంతో సహజ విటమిన్లు తగ్గుతాయి, అందుకే తిరిగి కలుపుతారు.' },
+          safety: 'safe' }
+      ]
+    },
+
+    chips: {
+      emoji: '🌶️',
+      brand: { en: 'Packaged Snack', te: 'ప్యాకేజ్డ్ స్నాక్' },
+      name: { en: 'Masala Chips', te: 'మసాలా చిప్స్' },
+      size: '50 g',
+      score: 58,
+      scoreLabel: { en: 'Okay, Eat Occasionally', te: 'సరే, అప్పుడప్పుడు తినండి' },
+      scoreColor: '#f59e0b',
+      storage: { en: 'Store in a cool, dry place. Reseal after opening.', te: 'చల్లని, పొడి ప్రదేశంలో ఉంచండి. తెరిచిన తర్వాత మళ్లీ మూసివేయండి.' },
+      tags: [
+        { c: 'red',   en: 'High Sodium', te: 'అధిక సోడియం' },
+        { c: 'amber', en: '4 Additives Decoded', te: '4 సంకలనాలు డీకోడ్' },
+        { c: 'green', en: 'Low Sugar', te: 'తక్కువ చక్కెర' }
+      ],
+      sticker: {
+        green:  { en: 'Pack is fresh and sealed. The oil is not rancid and the chips are crisp. Safe to eat.',
+                  te: 'ప్యాక్ తాజాగా, సీల్ చెక్కుచెదరకుండా ఉంది. నూనె చెడిపోలేదు, చిప్స్ కరకరలాడుతున్నాయి. తినడానికి సురక్షితం.',
+                  actEn: 'Enjoy in moderation. Reseal the pack after opening.', actTe: 'మితంగా తినండి. తెరిచిన తర్వాత ప్యాక్‌ను మళ్లీ మూసివేయండి.' },
+        yellow: { en: 'Early moisture or oil oxidation detected. Chips may taste stale or less crisp.',
+                  te: 'తేమ లేదా నూనె ఆక్సీకరణ మొదలైంది. చిప్స్ కరకరలాడటం తగ్గి రుచి మారవచ్చు.',
+                  actEn: 'Eat within 6 hours of opening. Do not store further.', actTe: 'తెరిచిన 6 గంటల్లోపు తినండి. ఇంకా నిల్వ చేయవద్దు.' },
+        red:    { en: 'Oil has gone rancid or the pack seal is broken. Eating it may cause stomach upset.',
+                  te: 'నూనె చెడిపోయింది లేదా ప్యాక్ సీల్ పగిలింది. తింటే కడుపు సమస్యలు రావచ్చు.',
+                  actEn: 'Do not eat. Discard the pack.', actTe: 'తినవద్దు. ప్యాక్‌ను పారవేయండి.' }
+      },
+      allergens: [
+        { c: 'red',   icon: '⚠️', en: 'Contains Soy', te: 'సోయా ఉంది' },
+        { c: 'green', icon: '✅', en: 'Gluten-Free', te: 'గ్లూటెన్ రహితం' },
+        { c: 'green', icon: '✅', en: 'Dairy-Free', te: 'పాల రహితం' },
+        { c: 'green', icon: '✅', en: 'Nut-Free', te: 'నట్స్ లేవు' }
+      ],
+      basis: { en: 'per 100 g', te: '100 g కు' },
+      nutrition: [
+        { k: 'sugar',   v: '3 g',    light: 'green', type: 'bad' },
+        { k: 'sodium',  v: '960 mg', light: 'red',   type: 'bad' },
+        { k: 'satfat',  v: '9 g',    light: 'red',   type: 'bad' },
+        { k: 'protein', v: '6 g',    light: 'amber', type: 'good' }
+      ],
+      ingredients: [
+        { name: { en: 'Potato', te: 'బంగాళదుంప' }, code: '',
+          what: { en: 'Thin potato slices that form the base of the chips.', te: 'చిప్స్‌కు ఆధారమైన సన్నని బంగాళదుంప ముక్కలు.' },
+          why:  { en: 'Gives the crunch and bulk of the snack.', te: 'చిరుతిండికి కరకరలాడే గుణం, పరిమాణం ఇస్తుంది.' },
+          safety: 'safe' },
+        { name: { en: 'Palm Oil', te: 'పామాయిల్' }, code: '',
+          what: { en: 'A vegetable oil from palm fruit that is high in saturated fat.', te: 'పామ్ పండు నుండి తీసిన కూరగాయల నూనె; సంతృప్త కొవ్వు ఎక్కువగా ఉంటుంది.' },
+          why:  { en: 'Used for frying because it is cheap, stable at high heat and extends shelf life.', te: 'తక్కువ ధర, అధిక వేడిలో స్థిరత్వం, ఎక్కువ కాలం నిల్వ ఉండటం వల్ల వేయించడానికి వాడతారు.' },
+          safety: 'moderate' },
+        { name: { en: 'Spice Mix (Chilli, Coriander, Cumin, Turmeric)', te: 'మసాలా మిశ్రమం (మిరప, ధనియాలు, జీలకర్ర, పసుపు)' }, code: '',
+          what: { en: 'A blend of ground Indian spices and dried onion and garlic.', te: 'పొడి చేసిన భారతీయ మసాలాలు, ఎండిన ఉల్లి, వెల్లుల్లి కలయిక.' },
+          why:  { en: 'Gives the classic masala taste, aroma and colour.', te: 'సాంప్రదాయ మసాలా రుచి, సువాసన, రంగును ఇస్తుంది.' },
+          safety: 'safe' },
+        { name: { en: 'Iodised Salt', te: 'అయోడైజ్డ్ ఉప్పు' }, code: '',
+          what: { en: 'Common table salt with added iodine.', te: 'అయోడిన్ కలిపిన సాధారణ వంటగది ఉప్పు.' },
+          why:  { en: 'Adds flavour. Too much can raise blood pressure.', te: 'రుచిని పెంచుతుంది. ఎక్కువైతే రక్తపోటు పెరగవచ్చు.' },
+          safety: 'moderate' },
+        { name: { en: 'Flavour Enhancer (MSG)', te: 'రుచి పెంచేది (MSG)' }, code: 'INS 621',
+          what: { en: 'Monosodium glutamate, a salt of an amino acid that gives a savoury “umami” taste.', te: 'మోనోసోడియం గ్లుటామేట్; అమైనో ఆమ్లం ఉప్పు, ఇది రుచికరమైన “ఉమామి” రుచిని ఇస్తుంది.' },
+          why:  { en: 'Makes the snack taste more savoury and moreish. Some sensitive people feel headache or flushing if they eat a lot.', te: 'చిరుతిండిని మరింత రుచికరంగా మారుస్తుంది. ఎక్కువ తింటే కొందరిలో తలనొప్పి, ముఖం ఎర్రబడటం కనిపించవచ్చు.' },
+          safety: 'moderate' },
+        { name: { en: 'Acidity Regulator (Citric Acid)', te: 'ఆమ్లత నియంత్రకం (సిట్రిక్ యాసిడ్)' }, code: 'INS 330',
+          what: { en: 'A natural acid found in lemons and other citrus fruits.', te: 'నిమ్మ వంటి పండ్లలో సహజంగా ఉండే ఆమ్లం.' },
+          why:  { en: 'Adds a tangy taste and helps preserve freshness.', te: 'పుల్లని రుచిని ఇస్తుంది, తాజాదనాన్ని కాపాడుతుంది.' },
+          safety: 'safe' },
+        { name: { en: 'Emulsifier (Soy Lecithin)', te: 'ఎమల్సిఫయర్ (సోయా లెసిథిన్)' }, code: 'INS 322',
+          what: { en: 'A natural fat-like substance extracted from soybeans.', te: 'సోయాబీన్స్ నుండి తీసిన సహజ కొవ్వు లాంటి పదార్థం.' },
+          why:  { en: 'Helps the spice coating stick evenly to the chips. Contains soy, so avoid if you are allergic.', te: 'మసాలా పొర చిప్స్‌కు సమానంగా అంటుకునేలా చేస్తుంది. సోయా ఉంది, అలెర్జీ ఉంటే తినవద్దు.' },
+          safety: 'safe' },
+        { name: { en: 'Sugar', te: 'చక్కెర' }, code: '',
+          what: { en: 'A very small amount of table sugar.', te: 'చాలా తక్కువ మోతాదులో చక్కెర.' },
+          why:  { en: 'Balances the salt and spice for a rounder flavour.', te: 'ఉప్పు, కారంతో సమతుల్యం చేసి రుచిని మృదువుగా చేస్తుంది.' },
+          safety: 'safe' }
+      ]
+    }
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  STATE
+   * ------------------------------------------------------------------ */
+  var state = { lang: 'en', product: 'milk', sticker: 'green', open: {} };
+  try {
+    var savedLang = localStorage.getItem('fg_lang');
+    if (savedLang === 'en' || savedLang === 'te') state.lang = savedLang;
+  } catch (e) { /* storage unavailable */ }
+
+  var STICKER_STYLE = {
+    green:  { fill: '#10b981', ring: '#6ee7b7', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', chip: 'bg-emerald-600' },
+    yellow: { fill: '#f59e0b', ring: '#fcd34d', bg: 'bg-amber-50',   border: 'border-amber-200',   text: 'text-amber-800',   chip: 'bg-amber-500' },
+    red:    { fill: '#ef4444', ring: '#fca5a5', bg: 'bg-red-50',     border: 'border-red-200',     text: 'text-red-800',     chip: 'bg-red-500' }
+  };
+  var STICKER_ICON = {
+    green:  '<path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    yellow: '<circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M12 8.6V12l2.4 1.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    red:    '<path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>'
+  };
+
+  var LIGHT_TEXT = {
+    green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    amber: 'bg-amber-50 text-amber-700 border-amber-200',
+    red:   'bg-red-50 text-red-700 border-red-200'
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  HELPERS
+   * ------------------------------------------------------------------ */
+  function $(id) { return document.getElementById(id); }
+  function t(key) { return UI[state.lang][key]; }
+  function L(obj) { return obj[state.lang]; }
+  function cur() { return PRODUCTS[state.product]; }
+
+  function nutriLabel(item) {
+    var u = UI[state.lang];
+    if (item.type === 'good') {
+      return item.light === 'green' ? u.good : item.light === 'amber' ? u.moderateP : u.lowP;
+    }
+    return item.light === 'green' ? u.low : item.light === 'amber' ? u.medium : u.high;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  RENDERERS
+   * ------------------------------------------------------------------ */
+  function renderStatic() {
+    document.documentElement.lang = state.lang === 'te' ? 'te' : 'en';
+    document.body.classList.toggle('te', state.lang === 'te');
+
+    $('tagline').textContent = t('tagline');
+    $('scanMsg').textContent = t('scanMsg');
+    $('switchTitle').textContent = t('switchTitle');
+    $('layerTitle').textContent = t('layerTitle');
+    $('layerSub').textContent = t('layerSub');
+    $('allergenTitle').textContent = t('allergenTitle');
+    $('nutriTitle').textContent = t('nutriTitle');
+    $('ingTitle').textContent = t('ingTitle');
+    $('ingSub').textContent = t('ingSub');
+    $('footBadge').textContent = t('footBadge');
+    $('disclaimer').textContent = t('disclaimer');
+
+    var on = 'bg-emerald-600 text-white shadow';
+    var off = 'text-emerald-700';
+    $('langEn').className = 'px-3 py-1.5 rounded-full transition ' + (state.lang === 'en' ? on : off);
+    $('langTe').className = 'px-3 py-1.5 rounded-full transition ' + (state.lang === 'te' ? on : off);
+    $('langEn').setAttribute('aria-pressed', state.lang === 'en');
+    $('langTe').setAttribute('aria-pressed', state.lang === 'te');
+  }
+
+  function renderSwitcher() {
+    var html = '';
+    Object.keys(PRODUCTS).forEach(function (id) {
+      var p = PRODUCTS[id];
+      var active = id === state.product;
+      html += '<button type="button" data-product="' + id + '" aria-pressed="' + active + '" class="text-left rounded-2xl border-2 p-3 transition active:scale-[.98] ' +
+        (active ? 'border-emerald-500 bg-emerald-50 shadow-md shadow-emerald-100' : 'border-slate-200 bg-white hover:border-emerald-300') + '">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="text-2xl">' + p.emoji + '</span>' +
+          (active ? '<span class="w-5 h-5 rounded-full bg-emerald-600 flex items-center justify-center"><svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') +
+        '</div>' +
+        '<div class="mt-2 text-[13px] font-bold text-slate-900 leading-tight">' + L(p.name) + '</div>' +
+        '<div class="text-[11px] text-slate-500 mt-0.5">' + p.size + '</div>' +
+      '</button>';
+    });
+    $('switcher').innerHTML = html;
+  }
+
+  function renderHero() {
+    var p = cur();
+    var r = 34, c = 2 * Math.PI * r, off = c * (1 - p.score / 100);
+    var tagsHtml = p.tags.map(function (tg) {
+      var cls = tg.c === 'green' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                tg.c === 'amber' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                                   'bg-red-50 text-red-700 border-red-200';
+      return '<span class="text-[11px] font-semibold border rounded-full px-2.5 py-1 ' + cls + '">' + L(tg) + '</span>';
+    }).join('');
+
+    $('hero').className = 'fade-in rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white p-4 shadow-lg shadow-emerald-200';
+    $('hero').innerHTML =
+      '<div class="flex items-start gap-3">' +
+        '<div class="flex-1 min-w-0">' +
+          '<p class="text-[11px] font-semibold text-emerald-100 uppercase tracking-wide">' + L(p.brand) + ' · ' + p.size + '</p>' +
+          '<h2 class="text-xl font-extrabold leading-tight mt-1">' + L(p.name) + '</h2>' +
+          '<p class="text-[11.5px] text-emerald-100 mt-2 flex items-start gap-1.5"><span>🌡️</span><span><b>' + t('storage') + ':</b> ' + L(p.storage) + '</span></p>' +
+        '</div>' +
+        '<div class="relative shrink-0 w-[84px] h-[84px]">' +
+          '<svg viewBox="0 0 84 84" class="w-full h-full -rotate-90">' +
+            '<circle cx="42" cy="42" r="' + r + '" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="8"/>' +
+            '<circle cx="42" cy="42" r="' + r + '" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
+          '</svg>' +
+          '<div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-2xl font-extrabold leading-none">' + p.score + '</span><span class="text-[9px] text-emerald-100 mt-0.5">/100</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mt-3 flex items-center gap-2 text-[12px]">' +
+        '<span class="bg-white/20 rounded-full px-2.5 py-1 font-semibold">' + t('safetyScore') + ': ' + L(p.scoreLabel) + '</span>' +
+      '</div>' +
+      '<div class="mt-3 flex flex-wrap gap-1.5">' + tagsHtml + '</div>';
+  }
+
+  function renderSticker() {
+    var p = cur();
+    var s = state.sticker;
+    var st = STICKER_STYLE[s];
+    var info = p.sticker[s];
+
+    var buttons = ['green', 'yellow', 'red'].map(function (k) {
+      var sk = STICKER_STYLE[k];
+      var active = k === s;
+      return '<button type="button" data-sticker="' + k + '" aria-pressed="' + active + '" aria-label="' + t(k) + '" class="flex-1 flex flex-col items-center gap-1.5 rounded-2xl border-2 py-2.5 px-1 transition active:scale-95 ' +
+        (active ? 'bg-white shadow-md border-slate-800' : 'bg-white/60 border-transparent') + '">' +
+        '<span class="w-9 h-9 rounded-full flex items-center justify-center ' + (active ? 'pulse-ring' : '') + '" style="background:' + sk.fill + ';--ring:' + sk.ring + '">' +
+          '<svg viewBox="0 0 24 24" class="w-5 h-5">' + STICKER_ICON[k] + '</svg>' +
+        '</span>' +
+        '<span class="text-[10.5px] font-bold text-slate-700 text-center leading-tight">' + t(k) + '</span>' +
+      '</button>';
+    }).join('');
+
+    $('sticker').innerHTML =
+      /* Packet illustration */
+      '<div class="flex items-center justify-center mb-4">' +
+        '<svg viewBox="0 0 260 150" class="w-full max-w-[260px]" role="img" aria-label="Food packet with pH sticker">' +
+          '<defs><linearGradient id="pk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient></defs>' +
+          '<path d="M30 20 h200 l12 12 v98 l-12 12 H30 l-12 -12 V32 z" fill="url(#pk)" stroke="#cbd5e1" stroke-width="2"/>' +
+          '<path d="M30 20 h200 l12 12 H18 z" fill="#d1fae5" stroke="#cbd5e1" stroke-width="1"/>' +
+          '<rect x="34" y="48" width="92" height="12" rx="6" fill="#059669"/>' +
+          '<rect x="34" y="68" width="70" height="8" rx="4" fill="#cbd5e1"/>' +
+          '<rect x="34" y="84" width="82" height="8" rx="4" fill="#e2e8f0"/>' +
+          '<rect x="34" y="100" width="56" height="8" rx="4" fill="#e2e8f0"/>' +
+          '<text x="34" y="132" font-size="18">' + p.emoji + '</text>' +
+          '<circle class="sticker-circle" cx="188" cy="86" r="38" fill="' + st.fill + '" stroke="' + st.ring + '" stroke-width="6"/>' +
+          '<g transform="translate(164,62) scale(2)">' + STICKER_ICON[s] + '</g>' +
+          '<text x="188" y="144" text-anchor="middle" font-size="9" font-weight="700" fill="#64748b" font-family="Inter,sans-serif">pH SENSOR</text>' +
+        '</svg>' +
+      '</div>' +
+      /* Buttons */
+      '<div class="flex gap-2">' + buttons + '</div>' +
+      /* Advice */
+      '<div class="mt-4 rounded-2xl border p-3.5 fade-in ' + st.bg + ' ' + st.border + '" aria-live="polite">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="w-2.5 h-2.5 rounded-full" style="background:' + st.fill + '"></span>' +
+          '<p class="text-[11px] font-bold uppercase tracking-wide ' + st.text + '">' + t('stickerNow') + ': ' + t(s) + '</p>' +
+        '</div>' +
+        '<p class="text-[13px] text-slate-700 mt-2 leading-relaxed">' + L(info) + '</p>' +
+        '<div class="mt-2.5 rounded-xl bg-white/70 px-3 py-2 text-[12.5px] ' + st.text + ' font-semibold"><span class="opacity-70 font-bold">' + t('whatToDo') + ':</span> ' + (state.lang === 'te' ? info.actTe : info.actEn) + '</div>' +
+      '</div>';
+  }
+
+  function renderAllergens() {
+    $('allergens').innerHTML = cur().allergens.map(function (a) {
+      var cls = a.c === 'red' ? 'bg-red-500 text-white shadow-md shadow-red-100' : 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+      return '<span class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold ' + cls + '"><span>' + a.icon + '</span>' + L(a) + '</span>';
+    }).join('');
+  }
+
+  function renderNutrition() {
+    var p = cur();
+    $('nutriBasis').textContent = L(p.basis);
+    $('nutrition').innerHTML = p.nutrition.map(function (n) {
+      var lights = ['green', 'amber', 'red'].map(function (c) {
+        return '<span class="light ' + (c === n.light ? 'on-' + c : '') + '"></span>';
+      }).join('');
+      return '<div class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="text-[12px] font-semibold text-slate-500">' + NUTRI_LABELS[state.lang][n.k] + '</span>' +
+          '<span class="flex gap-1 bg-slate-100 rounded-full px-1.5 py-1.5">' + lights + '</span>' +
+        '</div>' +
+        '<div class="text-xl font-extrabold text-slate-900 mt-2">' + n.v + '</div>' +
+        '<span class="inline-block mt-1.5 text-[11px] font-bold border rounded-full px-2 py-0.5 ' + LIGHT_TEXT[n.light] + '">' + nutriLabel(n) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderIngredients() {
+    var p = cur();
+    $('ingredients').innerHTML = p.ingredients.map(function (ing, i) {
+      var key = state.product + '-' + i;
+      var open = !!state.open[key];
+      var safe = ing.safety === 'safe';
+      var badge = safe ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200';
+      var dot = safe ? '#10b981' : '#f59e0b';
+      var label = safe ? t('safe') : t('moderate');
+      return '<div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">' +
+        '<button type="button" data-acc="' + key + '" aria-expanded="' + open + '" class="w-full flex items-center gap-3 px-3.5 py-3 text-left">' +
+          '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + dot + '"></span>' +
+          '<span class="flex-1 min-w-0">' +
+            (ing.code ? '<span class="inline-block text-[10px] font-extrabold bg-slate-900 text-white rounded px-1.5 py-0.5 mr-1.5 align-middle">' + ing.code + '</span>' : '') +
+            '<span class="text-[13.5px] font-semibold text-slate-900 align-middle">' + L(ing.name) + '</span>' +
+          '</span>' +
+          '<svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 shrink-0 chev ' + (open ? 'open-chev' : '') + '" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        '<div class="acc-body ' + (open ? 'open' : '') + '"><div>' +
+          '<div class="px-3.5 pb-3.5 pt-0.5 space-y-2.5 border-t border-slate-100">' +
+            '<div class="pt-2.5"><p class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">' + t('whatIs') + '</p><p class="text-[13px] text-slate-700 leading-relaxed mt-0.5">' + L(ing.what) + '</p></div>' +
+            '<div><p class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">' + t('whyThere') + '</p><p class="text-[13px] text-slate-700 leading-relaxed mt-0.5">' + L(ing.why) + '</p></div>' +
+            '<div class="flex items-center gap-2"><p class="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">' + t('safetyLevel') + '</p><span class="text-[11.5px] font-bold border rounded-full px-2.5 py-0.5 ' + badge + '">' + label + '</span></div>' +
+          '</div>' +
+        '</div></div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderProduct() {
+    renderSwitcher();
+    renderHero();
+    renderSticker();
+    renderAllergens();
+    renderNutrition();
+    renderIngredients();
+  }
+
+  function renderAll() {
+    renderStatic();
+    renderProduct();
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  EVENTS (delegated)
+   * ------------------------------------------------------------------ */
+  $('langEn').addEventListener('click', function () { setLang('en'); });
+  $('langTe').addEventListener('click', function () { setLang('te'); });
+
+  function setLang(l) {
+    state.lang = l;
+    try { localStorage.setItem('fg_lang', l); } catch (e) { /* ignore */ }
+    renderAll();
+  }
+
+  $('switcher').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-product]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-product');
+    if (id === state.product) return;
+    state.product = id;
+    state.sticker = 'green';
+    state.open = {};
+    renderProduct();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  $('sticker').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-sticker]');
+    if (!btn) return;
+    state.sticker = btn.getAttribute('data-sticker');
+    renderSticker();
+  });
+
+  $('ingredients').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-acc]');
+    if (!btn) return;
+    var key = btn.getAttribute('data-acc');
+    state.open[key] = !state.open[key];
+    var open = state.open[key];
+    btn.setAttribute('aria-expanded', open);
+    var body = btn.nextElementSibling;
+    var chev = btn.querySelector('.chev');
+    if (body) body.classList.toggle('open', open);
+    if (chev) chev.classList.toggle('open-chev', open);
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
